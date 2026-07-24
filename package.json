@@ -1,0 +1,41 @@
+{
+  "name": "@randajan/appsheet-tweaker",
+  "version": "0.0.1",
+  "description": "Tweaks appsheet template web engine",
+  "repository": "randajan/appsheet-tweaker",
+  "scripts": {
+    "build": "node index isBuild=true"
+  },
+  "type": "module",
+  "main": "dist/cjs/index.cjs",
+  "module": "dist/esm/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.mjs",
+      "require": "./dist/cjs/index.cjs"
+    }
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@randajan/simple-lib": "^3.3.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [],
+  "homepage": "https://github.com/randajan/appsheet-tweaker",
+  "bugs": {
+    "url": "https://github.com/randajan/appsheet-tweaker/issues"
+  },
+  "author": {
+    "name": "Jan Randa",
+    "email": "jnranda@gmail.com",
+    "url": "https://www.linkedin.com/in/randajan/"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.10.0",
+    "preact": "^10.29.7"
+  }
+}

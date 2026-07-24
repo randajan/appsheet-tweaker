@@ -1,0 +1,24 @@
+.tm-appsheet-column-filter-target {
+    width: var(--tm-appsheet-column-filter-width) !important;
+}
+
+.tm-appsheet-column-filter-target
+> .ReactVirtualized__Table__headerRow {
+    width: var(--tm-appsheet-column-filter-width) !important;
+}
+
+.tm-appsheet-column-filter-target
+> .ReactVirtualized__Table__Grid {
+    width: var(--tm-appsheet-column-filter-width) !important;
+}
+
+.tm-appsheet-column-filter-target
+.ReactVirtualized__Grid__innerScrollContainer {
+    width: var(--tm-appsheet-column-filter-width) !important;
+    max-width: var(--tm-appsheet-column-filter-width) !important;
+}
+
+.tm-appsheet-column-filter-target
+.ReactVirtualized__Table__row {
+    width: var(--tm-appsheet-column-filter-width) !important;
+}
