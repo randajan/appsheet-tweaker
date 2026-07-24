@@ -1,3 +1,6 @@
+import { h, render as renderPreact } from "preact";
+import { signal } from "@preact/signals";
+
 const COLUMN_NAME = "PoC_VirtualColumn";
 const STEP_DELAY = 1200;
 const WAIT_TIMEOUT = 15000;
@@ -138,32 +141,59 @@ function isAvailable() {
     );
 }
 
+function VirtualColumnSettings({
+    running,
+    status,
+    isError,
+    onRun
+}) {
+    return h(
+        "div",
+        { className: "tm-stack" },
+        [
+            h(
+                "div",
+                { className: "tm-note" },
+                `Test action. It creates ${COLUMN_NAME} and opens App formula.`
+            ),
+            h(
+                "div",
+                { className: "tm-actions" },
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        className: "tm-button tm-button-primary",
+                        disabled: running.value,
+                        onClick: onRun
+                    },
+                    "Run test"
+                )
+            ),
+            h(
+                "div",
+                {
+                    className: isError.value
+                        ? "tm-error"
+                        : "tm-note"
+                },
+                status.value
+            )
+        ]
+    );
+}
+
 function render(container, api) {
+    const running = signal(false);
+    const status = signal("");
+    const isError = signal(false);
+
     let disposed = false;
 
-    const stack = document.createElement("div");
-    stack.className = "tm-stack";
-
-    const note = document.createElement("div");
-    note.className = "tm-note";
-    note.textContent =
-        `Test action. It creates ${COLUMN_NAME} and opens App formula.`;
-
-    const actions = document.createElement("div");
-    actions.className = "tm-actions";
-
-    const runButton = document.createElement("button");
-    runButton.type = "button";
-    runButton.className = "tm-button tm-button-primary";
-    runButton.textContent = "Run test";
-
-    const status = document.createElement("div");
-    status.className = "tm-note";
-
-    runButton.addEventListener("click", async () => {
-        runButton.disabled = true;
-        status.className = "tm-note";
-        status.textContent = "Running...";
+    async function handleRun() {
+        running.value = true;
+        isError.value = false;
+        status.value = "Running...";
 
         try {
             await runPoC();
@@ -172,7 +202,7 @@ function render(container, api) {
                 return;
             }
 
-            status.textContent = "Done. App formula is open.";
+            status.value = "Done. App formula is open.";
             api.refresh();
         } catch (error) {
             console.error("[AppSheet PoC]", error);
@@ -181,19 +211,26 @@ function render(container, api) {
                 return;
             }
 
-            status.className = "tm-error";
-            status.textContent =
+            isError.value = true;
+            status.value =
                 "Test failed. See console for details.";
-            runButton.disabled = false;
+            running.value = false;
         }
-    });
+    }
 
-    actions.append(runButton);
-    stack.append(note, actions, status);
-    container.replaceChildren(stack);
+    renderPreact(
+        h(VirtualColumnSettings, {
+            running,
+            status,
+            isError,
+            onRun: handleRun
+        }),
+        container
+    );
 
     return () => {
         disposed = true;
+        renderPreact(null, container);
     };
 }
 

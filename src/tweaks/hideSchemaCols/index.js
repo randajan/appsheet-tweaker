@@ -1,3 +1,5 @@
+import { h, render as renderPreact } from "preact";
+import { signal } from "@preact/signals";
 import tableCss from "./style.css";
 
 const TABLE_SELECTOR =
@@ -13,25 +15,67 @@ const TABLE_WIDTH_VAR =
 const STORAGE_KEY =
     "tm-appsheet-hidden-schema-columns-v1";
 
-const BASIC_COLUMNS = new Set([
-    "Name",
-    "Type",
-    "Key?",
-    "Label?",
-    "Formula",
-    "Show?",
-    "Editable?",
-    "Require?",
-    "Initial Value"
-]);
+const PRESETS = [
+    {
+        id: "translation",
+        label: "Překlad",
+        columns: createColumnNameSet([
+            "Name",
+            "Shown",
+            "Show?",
+            "Display Name",
+            "DisplayName",
+            "Description"
+        ])
+    },
+    {
+        id: "config",
+        label: "Config",
+        except: createColumnNameSet([
+            "Display Name",
+            "DisplayName",
+            "Description"
+        ])
+    },
+    {
+        id: "basic",
+        label: "Basic",
+        columns: createColumnNameSet([
+            "Name",
+            "Type",
+            "Formula",
+            "Show?",
+            "Editable?",
+            "Require?",
+            "Initial Value",
+            "Search",
+            "Search?"
+        ])
+    }
+];
+
+function normalizeColumnName(name) {
+    return String(name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+}
+
+function createColumnNameSet(names) {
+    return new Set(
+        names.map(normalizeColumnName)
+    );
+}
 
 let targetTable = null;
 let columns = [];
 let tableSignature = "";
 let available = false;
-let renderTarget = null;
 
 let hiddenColumns = loadHiddenColumns();
+
+const columnsState = signal(columns);
+const availableState = signal(available);
+const hiddenColumnsVersion = signal(0);
 
 function loadHiddenColumns() {
     try {
@@ -52,6 +96,20 @@ function saveHiddenColumns() {
         STORAGE_KEY,
         JSON.stringify([...hiddenColumns])
     );
+}
+
+function setColumns(nextColumns) {
+    columns = nextColumns;
+    columnsState.value = nextColumns;
+}
+
+function setAvailable(value) {
+    available = value;
+    availableState.value = value;
+}
+
+function touchHiddenColumns() {
+    hiddenColumnsVersion.value += 1;
 }
 
 function getColumnWidth(element) {
@@ -114,6 +172,7 @@ function normalizeHiddenColumns() {
     if (!visibleColumns.length) {
         hiddenColumns.delete(columns[0].name);
         saveHiddenColumns();
+        touchHiddenColumns();
     }
 }
 
@@ -200,12 +259,11 @@ function detachTable() {
     targetTable?.classList.remove(TARGET_CLASS);
 
     targetTable = null;
-    columns = [];
+    setColumns([]);
     tableSignature = "";
-    available = false;
+    setAvailable(false);
 
     applyTableStyle();
-    renderSettings();
 }
 
 function update() {
@@ -231,11 +289,10 @@ function update() {
     const nextColumns = readColumns(targetTable);
 
     if (!nextColumns.length) {
-        columns = [];
+        setColumns([]);
         tableSignature = "";
-        available = false;
+        setAvailable(false);
         applyTableStyle();
-        renderSettings();
         return;
     }
 
@@ -249,128 +306,180 @@ function update() {
 
     if (changed) {
         tableSignature = nextSignature;
-        columns = nextColumns;
+        setColumns(nextColumns);
     }
 
-    available = true;
+    setAvailable(true);
     applyTableStyle();
-
-    if (changed) {
-        renderSettings();
-    }
 }
 
-function createButton(text, onClick, primary = false) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = primary
-        ? "tm-button tm-button-primary"
-        : "tm-button";
-    button.textContent = text;
-    button.addEventListener("click", onClick);
-
-    return button;
-}
-
-function renderSettings() {
-    if (!renderTarget) {
-        return;
+function showAllColumns() {
+    for (const column of columns) {
+        hiddenColumns.delete(column.name);
     }
 
-    renderTarget.replaceChildren();
+    saveHiddenColumns();
+    applyTableStyle();
+    touchHiddenColumns();
+}
 
-    if (!available || !columns.length) {
-        const message = document.createElement("div");
-        message.className = "tm-note";
-        message.textContent =
-            "Schema columns are not available in this context.";
-        renderTarget.append(message);
-        return;
+function isColumnInPreset(column, preset) {
+    const name = normalizeColumnName(column.name);
+
+    if (preset.columns) {
+        return preset.columns.has(name);
+    }
+
+    if (preset.except) {
+        return !preset.except.has(name);
+    }
+
+    return true;
+}
+
+function applyPreset(preset) {
+    for (const column of columns) {
+        if (isColumnInPreset(column, preset)) {
+            hiddenColumns.delete(column.name);
+        } else {
+            hiddenColumns.add(column.name);
+        }
     }
 
     normalizeHiddenColumns();
+    saveHiddenColumns();
+    applyTableStyle();
+    touchHiddenColumns();
+}
 
-    const visibleCount = getVisibleColumns().length;
+function setColumnVisible(column, visible) {
+    const visibleColumns = getVisibleColumns();
 
-    const stack = document.createElement("div");
-    stack.className = "tm-stack";
-
-    const count = document.createElement("div");
-    count.className = "tm-note";
-    count.textContent =
-        `${visibleCount} of ${columns.length} columns visible`;
-
-    const actions = document.createElement("div");
-    actions.className = "tm-actions";
-
-    actions.append(
-        createButton("Show all", () => {
-            for (const column of columns) {
-                hiddenColumns.delete(column.name);
-            }
-
-            saveHiddenColumns();
-            applyTableStyle();
-            renderSettings();
-        }),
-        createButton("Basic", () => {
-            for (const column of columns) {
-                if (BASIC_COLUMNS.has(column.name)) {
-                    hiddenColumns.delete(column.name);
-                } else {
-                    hiddenColumns.add(column.name);
-                }
-            }
-
-            normalizeHiddenColumns();
-            saveHiddenColumns();
-            applyTableStyle();
-            renderSettings();
-        })
-    );
-
-    const list = document.createElement("div");
-    list.className = "tm-column-list";
-
-    for (const column of columns) {
-        const label = document.createElement("label");
-        label.className = "tm-row tm-column";
-
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = !hiddenColumns.has(column.name);
-
-        const text = document.createElement("span");
-        text.textContent = column.name;
-
-        checkbox.addEventListener("change", () => {
-            const visibleColumns = getVisibleColumns();
-
-            if (
-                !checkbox.checked &&
-                visibleColumns.length <= 1
-            ) {
-                checkbox.checked = true;
-                return;
-            }
-
-            if (checkbox.checked) {
-                hiddenColumns.delete(column.name);
-            } else {
-                hiddenColumns.add(column.name);
-            }
-
-            saveHiddenColumns();
-            applyTableStyle();
-            renderSettings();
-        });
-
-        label.append(checkbox, text);
-        list.append(label);
+    if (!visible && visibleColumns.length <= 1) {
+        touchHiddenColumns();
+        return;
     }
 
-    stack.append(count, actions, list);
-    renderTarget.append(stack);
+    if (visible) {
+        hiddenColumns.delete(column.name);
+    } else {
+        hiddenColumns.add(column.name);
+    }
+
+    saveHiddenColumns();
+    applyTableStyle();
+    touchHiddenColumns();
+}
+
+function HideSchemaColsSettings() {
+    const currentColumns = columnsState.value;
+    const isAvailable = availableState.value;
+
+    hiddenColumnsVersion.value;
+
+    if (!isAvailable || !currentColumns.length) {
+        return h(
+            "div",
+            { className: "tm-note" },
+            "Schema columns are not available in this context."
+        );
+    }
+
+    const visibleCount = currentColumns.filter(
+        column => !hiddenColumns.has(column.name)
+    ).length;
+
+    return h(
+        "div",
+        { className: "tm-stack" },
+        [
+            h(
+                "div",
+                { className: "tm-note" },
+                `${visibleCount} of ${currentColumns.length} columns visible`
+            ),
+            h(
+                "div",
+                { className: "tm-actions" },
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        className: "tm-button",
+                        onClick: showAllColumns
+                    },
+                    "Show all"
+                )
+            ),
+            h(
+                "div",
+                { className: "tm-actions tm-presets" },
+                [
+                    h(
+                        "span",
+                        { className: "tm-preset-label" },
+                        "Presets"
+                    ),
+                    ...PRESETS.map(preset =>
+                        h(
+                            "button",
+                            {
+                                key: preset.id,
+                                type: "button",
+                                className: "tm-button",
+                                onClick: () => applyPreset(preset)
+                            },
+                            preset.label
+                        )
+                    )
+                ]
+            ),
+            h(
+                "div",
+                { className: "tm-column-list" },
+                currentColumns.map(column => {
+                    const isVisible =
+                        !hiddenColumns.has(column.name);
+
+                    return h(
+                        "label",
+                        {
+                            key: column.name,
+                            className: [
+                                "tm-row",
+                                "tm-column",
+                                isVisible
+                                    ? "tm-column-visible"
+                                    : "tm-column-hidden"
+                            ].join(" ")
+                        },
+                        [
+                            h("input", {
+                                type: "checkbox",
+                                checked: isVisible,
+                                onInput: event => {
+                                    setColumnVisible(
+                                        column,
+                                        event.currentTarget.checked
+                                    );
+                                }
+                            }),
+                            h(
+                                "span",
+                                { className: "tm-column-name" },
+                                column.name
+                            ),
+                            h(
+                                "span",
+                                { className: "tm-column-state" },
+                                isVisible ? "on" : "off"
+                            )
+                        ]
+                    );
+                })
+            )
+        ]
+    );
 }
 
 function refresh() {
@@ -378,25 +487,24 @@ function refresh() {
 }
 
 function render(container) {
-    renderTarget = container;
     update();
-    renderSettings();
+    renderPreact(
+        h(HideSchemaColsSettings),
+        container
+    );
 
     return () => {
-        if (renderTarget === container) {
-            renderTarget = null;
-        }
+        renderPreact(null, container);
     };
 }
 
 function destroy() {
-    renderTarget = null;
     targetTable?.style.removeProperty(TABLE_WIDTH_VAR);
     targetTable?.classList.remove(TARGET_CLASS);
     targetTable = null;
-    columns = [];
+    setColumns([]);
     tableSignature = "";
-    available = false;
+    setAvailable(false);
     applyTableStyle();
 }
 

@@ -1,3 +1,6 @@
+import { h, render as renderPreact } from "preact";
+import { signal } from "@preact/signals";
+import { useEffect, useRef } from "preact/hooks";
 import interfaceCss from "./style.css";
 
 const ROOT_ID = "tm-appsheet-tweaker";
@@ -70,30 +73,267 @@ function isOwnMutation(root, mutation) {
     );
 }
 
+function TweakerIcon() {
+    return h(
+        "svg",
+        {
+            viewBox: "0 0 24 24",
+            "aria-hidden": "true"
+        },
+        h("path", {
+            d: "M3 17v2h6v-2H3zm0-12v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"
+        })
+    );
+}
+
+function TweakButton({ tweak, onOpen }) {
+    return h(
+        "button",
+        {
+            type: "button",
+            className: "tm-tweak",
+            onClick: () => onOpen(tweak)
+        },
+        [
+            h("strong", null, tweak.title || tweak.id),
+            h("span", null, tweak.description || "")
+        ]
+    );
+}
+
+function TweaksPanel({
+    open,
+    availableTweaks,
+    onClose,
+    onOpenTweak
+}) {
+    const countText = availableTweaks.length
+        ? `${availableTweaks.length} available`
+        : "No tweaks available";
+
+    return h(
+        "div",
+        {
+            id: PANEL_ID,
+            hidden: !open
+        },
+        [
+            h(
+                "div",
+                { className: "tm-header" },
+                [
+                    h(
+                        "div",
+                        { className: "tm-title" },
+                        [
+                            h("strong", null, "AppSheet Tweaker"),
+                            h("span", { className: "tm-count" }, countText)
+                        ]
+                    ),
+                    h(
+                        "button",
+                        {
+                            type: "button",
+                            className: "tm-close",
+                            title: "Close",
+                            "aria-label": "Close",
+                            onClick: onClose
+                        },
+                        "x"
+                    )
+                ]
+            ),
+            h(
+                "div",
+                { className: "tm-tweaks" },
+                availableTweaks.length
+                    ? availableTweaks.map(tweak =>
+                        h(TweakButton, {
+                            key: tweak.id,
+                            tweak,
+                            onOpen: onOpenTweak
+                        })
+                    )
+                    : h(
+                        "div",
+                        { className: "tm-empty-state" },
+                        "No tweak is available for this AppSheet context."
+                    )
+            )
+        ]
+    );
+}
+
+function TweakModal({ tweak, api }) {
+    const bodyRef = useRef(null);
+
+    useEffect(() => {
+        const body = bodyRef.current;
+
+        if (!body || !tweak) {
+            return undefined;
+        }
+
+        body.replaceChildren();
+
+        let cleanup = null;
+
+        try {
+            const result = tweak.render?.(body, api);
+
+            if (typeof result === "function") {
+                cleanup = result;
+            }
+        } catch (error) {
+            console.error(
+                `[AppSheet Tweaker] ${tweak.id}.render failed`,
+                error
+            );
+
+            const message = document.createElement("div");
+            message.className = "tm-error";
+            message.textContent =
+                "This tweak failed to render. See console for details.";
+            body.append(message);
+        }
+
+        return () => {
+            cleanup?.();
+            body.replaceChildren();
+        };
+    }, [tweak, api]);
+
+    return h(
+        "div",
+        {
+            id: MODAL_ID,
+            hidden: !tweak,
+            onClick: event => {
+                if (event.target === event.currentTarget) {
+                    api.closeModal();
+                }
+            }
+        },
+        h(
+            "div",
+            {
+                className: "tm-modal-window",
+                role: "dialog",
+                "aria-modal": "true",
+                "aria-labelledby": "tm-appsheet-tweaker-modal-title"
+            },
+            [
+                h(
+                    "div",
+                    { className: "tm-modal-header" },
+                    [
+                        h(
+                            "div",
+                            { className: "tm-modal-title" },
+                            [
+                                h(
+                                    "strong",
+                                    {
+                                        id: "tm-appsheet-tweaker-modal-title"
+                                    },
+                                    tweak?.title || ""
+                                ),
+                                h(
+                                    "span",
+                                    { className: "tm-modal-description" },
+                                    tweak?.description || ""
+                                )
+                            ]
+                        ),
+                        h(
+                            "button",
+                            {
+                                type: "button",
+                                className: "tm-modal-close",
+                                title: "Close",
+                                "aria-label": "Close",
+                                onClick: api.closeModal
+                            },
+                            "x"
+                        )
+                    ]
+                ),
+                h("div", {
+                    className: "tm-modal-body",
+                    ref: bodyRef
+                })
+            ]
+        )
+    );
+}
+
+function TweakerApp({
+    availableTweaks,
+    panelOpen,
+    activeTweak,
+    api,
+    refresh
+}) {
+    const tweaks = availableTweaks.value;
+    const isPanelOpen = panelOpen.value;
+    const tweak = activeTweak.value;
+
+    return [
+        h(
+            "button",
+            {
+                type: "button",
+                className: "tm-toggle",
+                title: tweaks.length
+                    ? `AppSheet Tweaker (${tweaks.length})`
+                    : "AppSheet Tweaker",
+                "aria-label": "AppSheet Tweaker",
+                "aria-expanded": String(isPanelOpen),
+                onClick: event => {
+                    event.stopPropagation();
+                    refresh();
+                    panelOpen.value = !panelOpen.value;
+                }
+            },
+            h(TweakerIcon)
+        ),
+        h(TweaksPanel, {
+            open: isPanelOpen,
+            availableTweaks: tweaks,
+            onClose: api.closePanel,
+            onOpenTweak: nextTweak => {
+                panelOpen.value = false;
+                activeTweak.value = nextTweak;
+            }
+        }),
+        h(TweakModal, {
+            tweak,
+            api
+        })
+    ];
+}
+
 function createTweakerInterface(tweaks) {
     const registeredTweaks = tweaks.filter(Boolean);
 
+    const availableTweaks = signal([]);
+    const panelOpen = signal(false);
+    const activeTweak = signal(null);
+
     let root = null;
-    let panel = null;
-    let toggle = null;
-    let list = null;
-    let count = null;
-    let modal = null;
-    let modalTitle = null;
-    let modalDescription = null;
-    let modalBody = null;
     let observer = null;
     let refreshTimer = null;
-    let availableTweaks = [];
-    let activeTweak = null;
-    let activeCleanup = null;
     let handleDocumentClick = null;
     let handleDocumentKeydown = null;
 
     const api = {
         refresh: () => scheduleRefresh(0),
-        closePanel: () => setPanelOpen(false),
-        closeModal
+        closePanel: () => {
+            panelOpen.value = false;
+        },
+        closeModal: () => {
+            activeTweak.value = null;
+        }
     };
 
     function start() {
@@ -102,7 +342,22 @@ function createTweakerInterface(tweaks) {
         }
 
         installStyles();
-        createUi();
+        document.getElementById(ROOT_ID)?.remove();
+
+        root = document.createElement("div");
+        root.id = ROOT_ID;
+        document.body.append(root);
+
+        renderPreact(
+            h(TweakerApp, {
+                availableTweaks,
+                panelOpen,
+                activeTweak,
+                api,
+                refresh
+            }),
+            root
+        );
 
         observer = new MutationObserver(mutations => {
             if (
@@ -122,20 +377,46 @@ function createTweakerInterface(tweaks) {
             subtree: true
         });
 
+        handleDocumentClick = event => {
+            if (root && !root.contains(event.target)) {
+                panelOpen.value = false;
+            }
+        };
+
+        handleDocumentKeydown = event => {
+            if (event.key !== "Escape") {
+                return;
+            }
+
+            if (activeTweak.value) {
+                activeTweak.value = null;
+                return;
+            }
+
+            panelOpen.value = false;
+        };
+
+        document.addEventListener("click", handleDocumentClick);
+        document.addEventListener("keydown", handleDocumentKeydown);
+
         refresh();
     }
 
     function destroy() {
         clearTimeout(refreshTimer);
         observer?.disconnect();
-        closeModal();
+        activeTweak.value = null;
+
+        if (root) {
+            renderPreact(null, root);
+            root.remove();
+        }
+
+        root = null;
 
         for (const tweak of registeredTweaks) {
             safeCall(tweak, "destroy", undefined);
         }
-
-        root?.remove();
-        root = null;
 
         if (handleDocumentClick) {
             document.removeEventListener(
@@ -155,142 +436,6 @@ function createTweakerInterface(tweaks) {
         handleDocumentKeydown = null;
     }
 
-    function createUi() {
-        document.getElementById(ROOT_ID)?.remove();
-
-        root = document.createElement("div");
-        root.id = ROOT_ID;
-
-        toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "tm-toggle";
-        toggle.title = "AppSheet Tweaker";
-        toggle.setAttribute("aria-label", "AppSheet Tweaker");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.innerHTML = `
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 17v2h6v-2H3zm0-12v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
-            </svg>
-        `;
-
-        panel = document.createElement("div");
-        panel.id = PANEL_ID;
-        panel.hidden = true;
-        panel.innerHTML = `
-            <div class="tm-header">
-                <div class="tm-title">
-                    <strong>AppSheet Tweaker</strong>
-                    <span class="tm-count"></span>
-                </div>
-
-                <button
-                    type="button"
-                    class="tm-close"
-                    title="Close"
-                    aria-label="Close"
-                >x</button>
-            </div>
-
-            <div class="tm-tweaks"></div>
-        `;
-
-        modal = document.createElement("div");
-        modal.id = MODAL_ID;
-        modal.hidden = true;
-        modal.innerHTML = `
-            <div
-                class="tm-modal-window"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="tm-appsheet-tweaker-modal-title"
-            >
-                <div class="tm-modal-header">
-                    <div class="tm-modal-title">
-                        <strong id="tm-appsheet-tweaker-modal-title"></strong>
-                        <span class="tm-modal-description"></span>
-                    </div>
-
-                    <button
-                        type="button"
-                        class="tm-modal-close"
-                        title="Close"
-                        aria-label="Close"
-                    >x</button>
-                </div>
-
-                <div class="tm-modal-body"></div>
-            </div>
-        `;
-
-        list = panel.querySelector(".tm-tweaks");
-        count = panel.querySelector(".tm-count");
-        modalTitle = modal.querySelector(
-            "#tm-appsheet-tweaker-modal-title"
-        );
-        modalDescription = modal.querySelector(
-            ".tm-modal-description"
-        );
-        modalBody = modal.querySelector(".tm-modal-body");
-
-        root.append(toggle, panel, modal);
-        document.body.append(root);
-
-        toggle.addEventListener("click", event => {
-            event.stopPropagation();
-            refresh();
-            setPanelOpen(panel.hidden);
-        });
-
-        panel
-            .querySelector(".tm-close")
-            .addEventListener("click", () => {
-                setPanelOpen(false);
-            });
-
-        modal
-            .querySelector(".tm-modal-close")
-            .addEventListener("click", () => {
-                closeModal();
-            });
-
-        modal.addEventListener("click", event => {
-            if (event.target === modal) {
-                closeModal();
-            }
-        });
-
-        handleDocumentClick = event => {
-            if (root && !root.contains(event.target)) {
-                setPanelOpen(false);
-            }
-        };
-
-        handleDocumentKeydown = event => {
-            if (event.key !== "Escape") {
-                return;
-            }
-
-            if (modal && !modal.hidden) {
-                closeModal();
-                return;
-            }
-
-            setPanelOpen(false);
-        };
-
-        document.addEventListener("click", handleDocumentClick);
-        document.addEventListener("keydown", handleDocumentKeydown);
-    }
-
-    function setPanelOpen(open) {
-        if (!panel || !toggle) {
-            return;
-        }
-
-        panel.hidden = !open;
-        toggle.setAttribute("aria-expanded", String(open));
-    }
-
     function refresh() {
         clearTimeout(refreshTimer);
 
@@ -298,114 +443,27 @@ function createTweakerInterface(tweaks) {
             safeCall(tweak, "refresh", undefined);
         }
 
-        availableTweaks = registeredTweaks.filter(tweak =>
+        const nextTweaks = registeredTweaks.filter(tweak =>
             safeCall(tweak, "isAvailable", false)
         );
 
-        root.classList.toggle(
+        availableTweaks.value = nextTweaks;
+        root?.classList.toggle(
             "tm-empty",
-            availableTweaks.length === 0
+            nextTweaks.length === 0
         );
 
-        toggle.title = availableTweaks.length
-            ? `AppSheet Tweaker (${availableTweaks.length})`
-            : "AppSheet Tweaker";
-
-        renderPanel();
-
         if (
-            activeTweak &&
-            !availableTweaks.includes(activeTweak)
+            activeTweak.value &&
+            !nextTweaks.includes(activeTweak.value)
         ) {
-            closeModal();
+            activeTweak.value = null;
         }
     }
 
     function scheduleRefresh(delay = REFRESH_DELAY) {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(refresh, delay);
-    }
-
-    function renderPanel() {
-        if (!list || !count) {
-            return;
-        }
-
-        count.textContent = availableTweaks.length
-            ? `${availableTweaks.length} available`
-            : "No tweaks available";
-
-        list.replaceChildren();
-
-        if (!availableTweaks.length) {
-            const empty = document.createElement("div");
-            empty.className = "tm-empty-state";
-            empty.textContent =
-                "No tweak is available for this AppSheet context.";
-            list.append(empty);
-            return;
-        }
-
-        for (const tweak of availableTweaks) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "tm-tweak";
-
-            const title = document.createElement("strong");
-            title.textContent = tweak.title || tweak.id;
-
-            const description = document.createElement("span");
-            description.textContent = tweak.description || "";
-
-            button.append(title, description);
-            button.addEventListener("click", () => {
-                openTweak(tweak);
-            });
-
-            list.append(button);
-        }
-    }
-
-    function openTweak(tweak) {
-        setPanelOpen(false);
-        closeModal();
-
-        activeTweak = tweak;
-        modalTitle.textContent = tweak.title || tweak.id;
-        modalDescription.textContent = tweak.description || "";
-        modalBody.replaceChildren();
-        modal.hidden = false;
-
-        try {
-            const cleanup = tweak.render?.(modalBody, api);
-
-            if (typeof cleanup === "function") {
-                activeCleanup = cleanup;
-            }
-        } catch (error) {
-            console.error(
-                `[AppSheet Tweaker] ${tweak.id}.render failed`,
-                error
-            );
-
-            const message = document.createElement("div");
-            message.className = "tm-error";
-            message.textContent =
-                "This tweak failed to render. See console for details.";
-            modalBody.append(message);
-        }
-    }
-
-    function closeModal() {
-        if (!modal) {
-            return;
-        }
-
-        activeCleanup?.();
-        activeCleanup = null;
-        activeTweak = null;
-        modalBody?.replaceChildren();
-        modal.hidden = true;
     }
 
     return {
