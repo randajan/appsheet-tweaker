@@ -1,6 +1,7 @@
 import { h, render as renderPreact } from "preact";
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
+import { createDelayedTask } from "../tools/interact.js";
 import interfaceCss from "./style.css";
 
 const ROOT_ID = "tm-appsheet-tweaker";
@@ -81,7 +82,12 @@ function TweakerIcon() {
             "aria-hidden": "true"
         },
         h("path", {
-            d: "M3 17v2h6v-2H3zm0-12v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"
+            d: [
+                "M3 17v2h6v-2H3zm0-12v2h10V5H3z",
+                "m10 16v-2h8v-2h-8v-2h-2v6h2z",
+                "M7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10z",
+                "m-6-4h2V7h4V5h-4V3h-2v6z"
+            ].join("")
         })
     );
 }
@@ -166,6 +172,13 @@ function TweaksPanel({
 
 function TweakModal({ tweak, api }) {
     const bodyRef = useRef(null);
+    const closeOnOutside = tweak?.closeOnOutside !== false;
+    const modalStyle = tweak?.id === "apply-schema"
+        ? {
+            width: "min(1120px, calc(100vw - 36px))",
+            maxHeight: "min(860px, calc(100vh - 36px))"
+        }
+        : undefined;
 
     useEffect(() => {
         const body = bodyRef.current;
@@ -209,7 +222,7 @@ function TweakModal({ tweak, api }) {
             id: MODAL_ID,
             hidden: !tweak,
             onClick: event => {
-                if (event.target === event.currentTarget) {
+                if (closeOnOutside && event.target === event.currentTarget) {
                     api.closeModal();
                 }
             }
@@ -218,6 +231,7 @@ function TweakModal({ tweak, api }) {
             "div",
             {
                 className: "tm-modal-window",
+                style: modalStyle,
                 role: "dialog",
                 "aria-modal": "true",
                 "aria-labelledby": "tm-appsheet-tweaker-modal-title"
@@ -322,9 +336,18 @@ function createTweakerInterface(tweaks) {
 
     let root = null;
     let observer = null;
-    let refreshTimer = null;
     let handleDocumentClick = null;
     let handleDocumentKeydown = null;
+
+    const refreshTask = createDelayedTask(
+        refresh,
+        {
+            onError: error => console.error(
+                "[AppSheet Tweaker] refresh failed",
+                error
+            )
+        }
+    );
 
     const api = {
         refresh: () => scheduleRefresh(0),
@@ -389,7 +412,9 @@ function createTweakerInterface(tweaks) {
             }
 
             if (activeTweak.value) {
-                activeTweak.value = null;
+                if (activeTweak.value.closeOnEscape !== false) {
+                    activeTweak.value = null;
+                }
                 return;
             }
 
@@ -403,7 +428,7 @@ function createTweakerInterface(tweaks) {
     }
 
     function destroy() {
-        clearTimeout(refreshTimer);
+        refreshTask.cancel();
         observer?.disconnect();
         activeTweak.value = null;
 
@@ -437,7 +462,7 @@ function createTweakerInterface(tweaks) {
     }
 
     function refresh() {
-        clearTimeout(refreshTimer);
+        refreshTask.cancel();
 
         for (const tweak of registeredTweaks) {
             safeCall(tweak, "refresh", undefined);
@@ -462,8 +487,7 @@ function createTweakerInterface(tweaks) {
     }
 
     function scheduleRefresh(delay = REFRESH_DELAY) {
-        clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(refresh, delay);
+        refreshTask.schedule(delay);
     }
 
     return {

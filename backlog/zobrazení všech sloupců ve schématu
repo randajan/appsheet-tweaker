@@ -1,0 +1,14 @@
+Pro zobrazení všech sloupců je kvůli react virtual důležité aplikovat styl:
+
+    position: relative;
+    /* scale: 0.1; */
+    transform: scaleY(0.02);
+    height: 20000px;
+    transform-origin: top;
+    opacity: 0;
+
+
+Na element
+<div class="EntityTable ResizingEntityTable">
+
+nachází se ve stejné sekci jako tweak který již používáme hideSchemaCols

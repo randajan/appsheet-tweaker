@@ -36,6 +36,8 @@
   },
   "dependencies": {
     "@preact/signals": "^2.10.0",
-    "preact": "^10.29.7"
+    "@randajan/sleep": "^1.0.2",
+    "preact": "^10.29.7",
+    "pupa": "^3.3.0"
   }
 }

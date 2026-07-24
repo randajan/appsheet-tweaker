@@ -1,0 +1,83 @@
+## Rozdíl mezi běžným a virtuálním sloupcem v AppSheet DOM
+
+### Běžný sloupec
+
+Běžný fyzický sloupec nemá žádnou speciální třídu označující virtualitu.
+
+Typická struktura:
+
+```html
+<button class="button simple" title="edit">
+```
+
+```html
+<div class="NameColumnControl">
+```
+
+Běžný sloupec tedy neobsahuje:
+
+```text
+.VirtualColumnDefinition
+.VirtualColumnName
+```
+
+---
+
+### Virtuální sloupec
+
+Virtuální sloupec obsahuje speciální CSS třídy:
+
+```html
+<button class="button simple VirtualColumnDefinition" title="edit">
+```
+
+```html
+<div class="NameColumnControl VirtualColumnName">
+```
+
+Nejspolehlivější identifikátory jsou:
+
+```text
+.VirtualColumnDefinition
+.VirtualColumnName
+```
+
+---
+
+## Doporučený CSS selektor
+
+```css
+.ReactVirtualized__Table__row:has(.VirtualColumnDefinition) {
+    background: rgba(103, 80, 164, 0.08);
+    border-left: 4px solid #6750a4;
+}
+```
+
+Alternativně:
+
+```css
+.ReactVirtualized__Table__row:has(.VirtualColumnName) {
+    background: rgba(103, 80, 164, 0.08);
+}
+```
+
+Pro běžné sloupce:
+
+```css
+.ReactVirtualized__Table__row:not(:has(.VirtualColumnDefinition)) {
+    background: rgba(0, 0, 0, 0.015);
+}
+```
+
+## Shrnutí
+
+| Typ sloupce       | `.VirtualColumnDefinition` | `.VirtualColumnName` |
+| ----------------- | -------------------------: | -------------------: |
+| Běžný sloupec     |                         Ne |                   Ne |
+| Virtuální sloupec |                        Ano |                  Ano |
+
+Pro rozlišení řádku je nejvhodnější používat:
+
+```css
+.ReactVirtualized__Table__row:has(.VirtualColumnDefinition)
+```

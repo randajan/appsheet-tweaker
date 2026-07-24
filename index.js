@@ -7,13 +7,15 @@ slib(argv.isBuild, {
         bundle:[
             "preact",
             "preact/hooks",
-            "@preact/signals"
+            "@preact/signals",
+            "@randajan/sleep",
+            "pupa"
         ],
         loader:{
             ".js":"jsx",
             ".css":"text"
         },
-        entries:[ "./index.js"],
+        entries:[ "./index.js", "./test.js"],
         standalone:"tamperMonkey"
     },
     

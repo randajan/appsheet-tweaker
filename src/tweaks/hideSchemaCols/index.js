@@ -1,5 +1,10 @@
 import { h, render as renderPreact } from "preact";
 import { signal } from "@preact/signals";
+import {
+    queryElement,
+    readVirtualizedTableColumns
+} from "../../tools/read.js";
+import { ensureStyleElement } from "../../tools/write.js";
 import tableCss from "./style.css";
 
 const TABLE_SELECTOR =
@@ -112,56 +117,6 @@ function touchHiddenColumns() {
     hiddenColumnsVersion.value += 1;
 }
 
-function getColumnWidth(element) {
-    const flex = element.style.flex || "";
-    const match = flex.match(/([\d.]+)px/);
-
-    if (match) {
-        return Number(match[1]);
-    }
-
-    return (
-        Math.round(
-            element.getBoundingClientRect().width
-        ) || 100
-    );
-}
-
-function readColumns(table) {
-    const headerRow = table.querySelector(
-        ":scope > .ReactVirtualized__Table__headerRow"
-    );
-
-    if (!headerRow) {
-        return [];
-    }
-
-    return [...headerRow.children]
-        .filter(element =>
-            element.classList.contains(
-                "ReactVirtualized__Table__headerColumn"
-            )
-        )
-        .map((element, index) => {
-            const cell =
-                element.querySelector('[role="cell"]');
-
-            const name = (
-                cell?.textContent ||
-                element.textContent ||
-                `Column ${index + 1}`
-            )
-                .trim()
-                .replace(/\s+/g, " ");
-
-            return {
-                index: index + 1,
-                name,
-                width: getColumnWidth(element)
-            };
-        });
-}
-
 function normalizeHiddenColumns() {
     if (!columns.length) {
         return;
@@ -183,30 +138,15 @@ function getVisibleColumns() {
 }
 
 function installStaticTableStyle() {
-    if (document.getElementById(TABLE_STATIC_STYLE_ID)) {
-        return;
-    }
-
-    const style = document.createElement("style");
-    style.id = TABLE_STATIC_STYLE_ID;
-    style.textContent = tableCss;
-    document.head.append(style);
+    ensureStyleElement(TABLE_STATIC_STYLE_ID, tableCss);
 }
 
 function getDynamicTableStyle() {
     installStaticTableStyle();
 
-    let style = document.getElementById(
+    return ensureStyleElement(
         TABLE_DYNAMIC_STYLE_ID
     );
-
-    if (!style) {
-        style = document.createElement("style");
-        style.id = TABLE_DYNAMIC_STYLE_ID;
-        document.head.append(style);
-    }
-
-    return style;
 }
 
 function applyTableStyle() {
@@ -267,7 +207,7 @@ function detachTable() {
 }
 
 function update() {
-    const table = document.querySelector(TABLE_SELECTOR);
+    const table = queryElement(TABLE_SELECTOR);
 
     if (!table) {
         detachTable();
@@ -286,7 +226,8 @@ function update() {
         targetTable.classList.add(TARGET_CLASS);
     }
 
-    const nextColumns = readColumns(targetTable);
+    const nextColumns =
+        readVirtualizedTableColumns(targetTable);
 
     if (!nextColumns.length) {
         setColumns([]);
