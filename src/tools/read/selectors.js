@@ -1,6 +1,4 @@
-import { queryElement, queryElements } from "../../tools/read.js";
-
-export const SOURCE = "apply-schema";
+import { queryElement, queryElements } from "./index.js";
 
 function findAddColumnButton() {
     const titled = queryElement('button[title="Add virtual column"]');
@@ -39,6 +37,8 @@ function findRefSourceSelect(root = document) {
 }
 
 export const SELECTORS = {
+    navDataColumns: '[data-navlocation="Data,Columns"] button',
+    navActions: '[data-navlocation="Behavior,Actions"] button',
     tableLabel: "p.MuiTypography-root",
     tableTreeItem: 'li[role="treeitem"]',
     tableTreeLabel: ".MuiTreeItem-label",
@@ -58,5 +58,12 @@ export const SELECTORS = {
     label: '[data-label="Label"] input[type="checkbox"]',
     done: ".CancelAction",
     refSource: findRefSourceSelect,
-    ignoreSeconds: '[data-label="Ignore seconds"] input[type="checkbox"]'
+    ignoreSeconds: '[data-label="Ignore seconds"] input[type="checkbox"]',
+    actionName: '[data-label="Action name"] input',
+    actionTable: '[data-label="For a record of this table"] select.dropdownSelect',
+    actionType: '[data-label="Do this"] select.dropdownSelect',
+    actionPosition: '[data-label="Position"]',
+    actionNeedsConfirmation:
+        '[data-label="Needs confirmation?"] input[type="checkbox"]',
+    actionExternal: '[data-label="Launch External"] input[type="checkbox"]'
 };

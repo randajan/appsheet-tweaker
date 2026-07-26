@@ -1,6 +1,11 @@
-import { sleep } from "../../tools/interact.js";
-import { queryElement, waitForElement } from "../../tools/read.js";
-import { SELECTORS } from "./selectors.js";
+import {
+    actionOptions,
+    logAction,
+    sleep,
+    waitAfter
+} from "../interact/index.js";
+import { queryElement, waitForElement } from "../read/index.js";
+import { SELECTORS } from "../read/selectors.js";
 
 const REACT_PROPS = ["__reactProps$", "__reactEventHandlers$"];
 const REACT_FIBER = ["__reactFiber$", "__reactInternalInstance$"];
@@ -111,11 +116,12 @@ async function waitForStableValue(root, key, expected) {
     }
 }
 
-export async function setSelect(root, key, value) {
+export async function setSelect(root, key, value, options = {}) {
     if (value === undefined) {
         return;
     }
 
+    const { delayAfter = false, source } = actionOptions(options);
     const expected = String(value);
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -125,6 +131,8 @@ export async function setSelect(root, key, value) {
 
         try {
             await waitForStableValue(root, key, expected);
+            logAction(source, `Set ${key} select.`);
+            await waitAfter(delayAfter);
             return;
         } catch {
             // Retry after AppSheet rerenders the controlled select.

@@ -1,29 +1,32 @@
-import { applyColumns, closeOpenEditors } from "./columns.js";
-import { waitAfter } from "../../tools/interact.js";
-import { isAvailable, readTableName } from "./readDom.js";
+import { applyActions } from "./actions.js";
+import { applyColumns } from "./columns.js";
+import { waitAfter } from "../../tools/interact/index.js";
+import { closeOpenActionEditor } from "../../tools/interact/actions.js";
+import { closeOpenColumnEditors } from "../../tools/interact/columns.js";
 import {
-    applyTableProps,
-    readTableEntries,
-    selectTable
-} from "./tableDom.js";
+    openActionsPanel,
+    openDataColumnsPanel
+} from "../../tools/interact/navigation.js";
+import { selectTable } from "../../tools/interact/tables.js";
+import {
+    isSchemaAvailable,
+    readCurrentTableName
+} from "../../tools/read/schema.js";
+import { readTableEntries } from "../../tools/read/tables.js";
+import { applyTableBindings } from "../../tools/write/tables.js";
 
-export { isAvailable };
+const ACTION = { source: "apply-schema" };
+
+export { isSchemaAvailable as isAvailable };
 
 function report(onReport, item) {
     onReport?.(item);
     return item;
 }
 
-function createCurrentTarget() {
-    return {
-        name: readTableName(),
-        current: true
-    };
-}
-
 function resolveTargets(schema) {
     if (!schema.matcher) {
-        return [createCurrentTarget()];
+        throw new Error("schema.match is required.");
     }
 
     const targets = readTableEntries().filter(entry => {
@@ -37,7 +40,54 @@ function resolveTargets(schema) {
     return targets;
 }
 
-async function applyTarget(schema, target, onReport, options = {}) {
+async function applyTable(schema, tableName) {
+    await applyTableBindings(schema, tableName, ACTION);
+}
+
+function hasTableWork(schema) {
+    return Object.hasOwn(schema, "security") || schema.columns.length > 0;
+}
+
+function reportColumns(onReport, tableName, progress, schema) {
+    report(onReport, {
+        table: tableName,
+        status: "running",
+        phase: "columns",
+        message: progress.column
+            ? `Applied ${progress.column}.`
+            : "Applying columns.",
+        doneColumns: progress.done,
+        totalColumns: progress.total,
+        doneActions: 0,
+        totalActions: schema.actions.length
+    });
+}
+
+function reportActions(onReport, tableName, progress, schema) {
+    report(onReport, {
+        table: tableName,
+        status: "running",
+        phase: "actions",
+        message: progress.action
+            ? `Applied ${progress.action}.`
+            : "Applying actions.",
+        doneColumns: schema.columns.length,
+        totalColumns: schema.columns.length,
+        doneActions: progress.done,
+        totalActions: progress.total
+    });
+}
+
+async function applySchemaPanel(schema, target, onReport, options) {
+    await openDataColumnsPanel(ACTION);
+    const entry = readTableEntries().find(item => {
+        return item.name === target.name;
+    });
+
+    if (!entry) {
+        throw new Error(`Schema table ${target.name} was not found.`);
+    }
+
     report(onReport, {
         table: target.name,
         status: "running",
@@ -45,12 +95,10 @@ async function applyTarget(schema, target, onReport, options = {}) {
         message: "Selecting table."
     });
 
-    if (!target.current) {
-        await selectTable(target);
-    }
+    await selectTable(entry, ACTION);
     await waitAfter(options.delay);
 
-    const tableName = readTableName();
+    const tableName = readCurrentTableName();
 
     report(onReport, {
         table: tableName,
@@ -58,29 +106,36 @@ async function applyTarget(schema, target, onReport, options = {}) {
         phase: "table",
         message: "Applying table settings."
     });
-    await applyTableProps(schema, tableName);
+    await applyTable(schema, tableName);
     await waitAfter(options.delay);
 
-    report(onReport, {
-        table: tableName,
-        status: "running",
-        phase: "columns",
-        message: "Applying columns.",
-        doneColumns: 0,
-        totalColumns: schema.columns.length
-    });
-    await applyColumns(schema.columns, tableName, progress => {
-        report(onReport, {
-            table: tableName,
-            status: "running",
-            phase: "columns",
-            message: progress.column
-                ? `Applied ${progress.column}.`
-                : "Applying columns.",
-            doneColumns: progress.done,
-            totalColumns: progress.total
-        });
+    if (schema.columns.length) {
+        await applyColumns(schema.columns, tableName, progress => {
+            reportColumns(onReport, tableName, progress, schema);
+        }, options);
+    }
+
+    return tableName;
+}
+
+async function applyActionsPanel(schema, tableName, onReport, options) {
+    if (!schema.actions.length) {
+        return;
+    }
+
+    await openActionsPanel(ACTION);
+    reportActions(onReport, tableName, { done: 0, total: schema.actions.length }, schema);
+    await applyActions(schema.actions, tableName, progress => {
+        reportActions(onReport, tableName, progress, schema);
     }, options);
+}
+
+async function applyTarget(schema, target, onReport, options = {}) {
+    const tableName = hasTableWork(schema)
+        ? await applySchemaPanel(schema, target, onReport, options)
+        : target.name;
+
+    await applyActionsPanel(schema, tableName, onReport, options);
 
     return report(onReport, {
         table: tableName,
@@ -88,7 +143,9 @@ async function applyTarget(schema, target, onReport, options = {}) {
         phase: "done",
         message: "Applied.",
         doneColumns: schema.columns.length,
-        totalColumns: schema.columns.length
+        totalColumns: schema.columns.length,
+        doneActions: schema.actions.length,
+        totalActions: schema.actions.length
     });
 }
 
@@ -96,7 +153,8 @@ async function applyTargetSafely(schema, target, onReport, options = {}) {
     try {
         return await applyTarget(schema, target, onReport, options);
     } catch (error) {
-        await closeOpenEditors().catch(() => {});
+        await closeOpenColumnEditors(ACTION).catch(() => {});
+        await closeOpenActionEditor(ACTION).catch(() => {});
 
         return report(onReport, {
             table: target.name,
@@ -108,6 +166,8 @@ async function applyTargetSafely(schema, target, onReport, options = {}) {
 }
 
 export async function applySchemaRecipe(schema, onReport, options = {}) {
+    await openDataColumnsPanel(ACTION);
+
     const targets = resolveTargets(schema);
     const results = [];
 

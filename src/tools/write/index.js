@@ -2,7 +2,7 @@ import {
     actionOptions,
     logAction,
     waitAfter
-} from "./interact.js";
+} from "../interact/index.js";
 
 export function ensureStyleElement(id, textContent) {
     const style =

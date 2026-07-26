@@ -1,11 +1,11 @@
 import pupa from "pupa";
-import { clickElement, sleep, waitFor } from "../../tools/interact.js";
-import { waitForElement } from "../../tools/read.js";
+import { clickElement, sleep, waitFor } from "../interact/index.js";
+import { waitForElement } from "../read/index.js";
+import { SELECTORS } from "../read/selectors.js";
 import {
     readContentEditableValue,
     setContentEditableValue
-} from "../../tools/write.js";
-import { SELECTORS, SOURCE } from "./selectors.js";
+} from "./index.js";
 
 const OPEN_SELECTORS = [
     ".ExpressionControlIcon",
@@ -63,7 +63,7 @@ async function waitForInput(timeout = 700) {
     }
 }
 
-async function ensureDynamic(root, label) {
+async function ensureDynamic(root, label, options) {
     const control = await waitForControl(root, label);
     const button = switchButton(control);
 
@@ -71,18 +71,18 @@ async function ensureDynamic(root, label) {
         return control;
     }
 
-    await clickElement(button, { source: SOURCE, delayAfter: false });
+    await clickElement(button, { ...options, delayAfter: false });
     await sleep(150);
 
     return waitForControl(root, label);
 }
 
-async function openExpressionPopup(root, label) {
+async function openExpressionPopup(root, label, options) {
     for (let attempt = 0; attempt < 3; attempt++) {
-        const control = await ensureDynamic(root, label);
+        const control = await ensureDynamic(root, label, options);
 
         for (const target of openTargets(control)) {
-            await clickElement(target, { source: SOURCE, delayAfter: false });
+            await clickElement(target, { ...options, delayAfter: false });
 
             const input = await waitForInput();
 
@@ -116,13 +116,13 @@ async function waitForEditorValue(input, expected) {
     );
 }
 
-async function writeExpressionPopup(input, expected) {
+async function writeExpressionPopup(input, expected, options) {
     await setContentEditableValue(input, expected, {
-        source: SOURCE,
+        ...options,
         delayAfter: false
     });
     await waitForEditorValue(input, expected);
-    await clickElement(await waitForElement(SELECTORS.formulaConfirm), SOURCE);
+    await clickElement(await waitForElement(SELECTORS.formulaConfirm), options);
     await waitFor(
         () => !input.isConnected,
         "Expression dialog did not close.",
@@ -130,7 +130,7 @@ async function writeExpressionPopup(input, expected) {
     );
 }
 
-export async function setExpression(root, label, value, tableName) {
+export async function setExpression(root, label, value, tableName, options = {}) {
     if (value === undefined) {
         return;
     }
@@ -138,9 +138,9 @@ export async function setExpression(root, label, value, tableName) {
     const expected = renderTemplate(value, tableName);
 
     for (let attempt = 0; attempt < 3; attempt++) {
-        const input = await openExpressionPopup(root, label);
+        const input = await openExpressionPopup(root, label, options);
 
-        await writeExpressionPopup(input, expected);
+        await writeExpressionPopup(input, expected, options);
 
         try {
             await waitForExpressionValue(root, label, expected);

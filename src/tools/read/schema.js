@@ -1,5 +1,5 @@
-import { waitAfter } from "../../tools/interact.js";
-import { queryElement, queryElements } from "../../tools/read.js";
+import { waitAfter } from "../interact/index.js";
+import { queryElement, queryElements } from "./index.js";
 import { SELECTORS } from "./selectors.js";
 
 const ALL_ROWS_STYLE = {
@@ -75,7 +75,7 @@ export async function withAllSchemaRows(callback) {
     }
 }
 
-export function readTableName() {
+export function readCurrentTableName() {
     const label = queryElements(SELECTORS.tableLabel).find(node => {
         return node.textContent.trim().startsWith("Table:");
     });
@@ -104,6 +104,6 @@ export function readColumnMap() {
     return new Map(entries.map(entry => [entry.name, entry]));
 }
 
-export function isAvailable() {
+export function isSchemaAvailable() {
     return Boolean(queryElement(SELECTORS.addButton));
 }

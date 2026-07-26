@@ -3,6 +3,10 @@ import { INPUT_MODES, INPUT_MODES_ALL } from "../enums/inputModes.js"
 import { NUJMBER_DISPLAY_MODES } from "../enums/numberDisplayModes.js"
 
 const ignoreSeconds = { type: "boolean" };
+const dateTimeIgnoreSeconds = {
+    type: "boolean",
+    bind: { key: "ignoreSeconds", phase: "typeProps" }
+};
 const optionalUrlForKmlFile = { type: "string" };
 const folderPath = { type: "expression" };
 
@@ -49,7 +53,7 @@ export const COLUMN_TYPE_PROPS = {
         longFormat: { type: "boolean" },
     },
     "DateTime": {
-        ignoreSeconds,
+        ignoreSeconds: dateTimeIgnoreSeconds,
         //minDate:{ type:"date" },
         //maxDate:{ type:"date" },
         longFormat: { type: "boolean" }
@@ -90,7 +94,12 @@ export const COLUMN_TYPE_PROPS = {
     },
     "Progress": enumLike,
     "Ref": {
-        source: { type: "string", required: true },
+        source: {
+            type: "enum",
+            values: "tables",
+            required: true,
+            bind: { key: "refSource", phase: "typeProps" }
+        },
         isPartOf: { type: "boolean" },
         inputModes: { type:"enum", values:INPUT_MODES },
     },

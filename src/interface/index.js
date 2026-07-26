@@ -1,7 +1,7 @@
 import { h, render as renderPreact } from "preact";
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
-import { createDelayedTask } from "../tools/interact.js";
+import { createDelayedTask } from "../tools/interact/index.js";
 import interfaceCss from "./style.css";
 
 const ROOT_ID = "tm-appsheet-tweaker";

@@ -2,7 +2,7 @@ import {
     describeTarget,
     resolveTarget,
     waitFor
-} from "./interact.js";
+} from "../interact/index.js";
 
 const readText = (element, fallback = "") =>
     (element?.textContent || fallback).trim().replace(/\s+/g, " ");

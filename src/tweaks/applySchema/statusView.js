@@ -23,17 +23,30 @@ function countResults(items) {
     return counts;
 }
 
-function formatColumnProgress(item) {
-    if (item?.totalColumns === undefined) { return ""; }
+function formatPart(done, total, label) {
+    if (total === undefined || total === 0) { return ""; }
 
-    return `${item.doneColumns}/${item.totalColumns} columns`;
+    return `${done}/${total} ${label}`;
 }
 
-function findColumnProgress(items) {
+function formatProgress(item) {
+    return [
+        formatPart(item?.doneColumns, item?.totalColumns, "columns"),
+        formatPart(item?.doneActions, item?.totalActions, "actions")
+    ].filter(Boolean).join(", ");
+}
+
+function findProgress(items) {
     const item = items.find(result => {
-        return result.status === "running" && result.totalColumns !== undefined;
+        return (
+            result.status === "running" &&
+            (
+                result.totalColumns !== undefined ||
+                result.totalActions !== undefined
+            )
+        );
     });
-    const progress = formatColumnProgress(item);
+    const progress = formatProgress(item);
 
     return progress ? `${item.table} ${progress}` : "";
 }
@@ -44,7 +57,7 @@ export function formatStatus(status, items) {
     }
 
     const counts = countResults(items);
-    const progress = findColumnProgress(items);
+    const progress = findProgress(items);
 
     return [
         status,
@@ -76,7 +89,7 @@ export function ResultList(props) {
     if (!items.length) { return null; }
 
     return h("div", { className: "tm-results", style: RESULTS_STYLE }, items.map(item => {
-        const progress = formatColumnProgress(item);
+        const progress = formatProgress(item);
         const detail = progress ? ` (${progress})` : "";
 
         return h("div", {

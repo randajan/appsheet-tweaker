@@ -3,8 +3,8 @@ import { signal } from "@preact/signals";
 import {
     queryElement,
     readVirtualizedTableColumns
-} from "../../tools/read.js";
-import { ensureStyleElement } from "../../tools/write.js";
+} from "../../tools/read/index.js";
+import { ensureStyleElement } from "../../tools/write/index.js";
 import tableCss from "./style.css";
 
 const TABLE_SELECTOR =

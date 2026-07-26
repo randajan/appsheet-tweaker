@@ -1,3 +1,5 @@
+import { createLocalJsonStore } from "../../storage/localJsonStore.js";
+
 const STORE_KEY = "appsheetTweaker.applySchema.recipes.v1";
 const VERSION = 1;
 
@@ -60,24 +62,15 @@ function normalizeStore(value) {
     return { version: VERSION, activeId, recipes };
 }
 
-function persist(store) {
-    const normalized = normalizeStore(store);
-
-    try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(normalized));
-    } catch {
-        throw new Error("Saved schemas could not be written to localStorage.");
-    }
-
-    return normalized;
-}
+const storage = createLocalJsonStore({
+    key: STORE_KEY,
+    fallback: emptyStore,
+    normalize: normalizeStore,
+    writeError: "Saved schemas could not be written to localStorage."
+});
 
 export function loadRecipeStore() {
-    try {
-        return normalizeStore(JSON.parse(localStorage.getItem(STORE_KEY)));
-    } catch {
-        return emptyStore();
-    }
+    return storage.read();
 }
 
 export function findRecipe(store, id) {
@@ -95,7 +88,7 @@ export function findActiveRecipe(store) {
 export function setActiveRecipe(store, id) {
     const normalized = normalizeStore(store);
 
-    return persist({ ...normalized, activeId: id || null });
+    return storage.write({ ...normalized, activeId: id || null });
 }
 
 export function saveRecipe(store, data) {
@@ -120,7 +113,7 @@ export function saveRecipe(store, data) {
         })
         : [...normalized.recipes, recipe];
 
-    return { store: persist({ version: VERSION, activeId: id, recipes }), recipe };
+    return { store: storage.write({ version: VERSION, activeId: id, recipes }), recipe };
 }
 
 export function deleteRecipe(store, id) {
@@ -129,5 +122,5 @@ export function deleteRecipe(store, id) {
         return recipe.id !== id;
     });
 
-    return persist({ version: VERSION, activeId: null, recipes });
+    return storage.write({ version: VERSION, activeId: null, recipes });
 }

@@ -1,14 +1,14 @@
-import { waitForElement } from "../../tools/read.js";
+import { queryElement, waitForElement } from "../read/index.js";
+import { SELECTORS } from "../read/selectors.js";
 import {
     setReactCheckboxValue,
     setReactInputValue
-} from "../../tools/write.js";
-import { setExpression } from "./expressionField.js";
-import { SELECTORS, SOURCE } from "./selectors.js";
+} from "./index.js";
+import { setExpression } from "./expression.js";
 
 export { setExpression };
 
-export async function setText(root, key, value) {
+export async function setText(root, key, value, options = {}) {
     if (value === undefined) {
         return;
     }
@@ -19,13 +19,13 @@ export async function setText(root, key, value) {
         const input = await waitForElement(SELECTORS[key], { root });
 
         await setReactInputValue(input, expected, {
-            source: SOURCE,
+            ...options,
             delayAfter: false
         });
 
         try {
             await waitForElement(() => {
-                const current = root.querySelector(SELECTORS[key]);
+                const current = queryElement(SELECTORS[key], { root });
                 return current?.value === expected ? current : null;
             }, {
                 description: `${key} was not set to ${expected}.`,
@@ -41,7 +41,7 @@ export async function setText(root, key, value) {
     throw new Error(`${key} was not set to ${expected}.`);
 }
 
-export async function setBoolean(root, key, value) {
+export async function setBoolean(root, key, value, options = {}) {
     if (value === undefined) {
         return;
     }
@@ -52,13 +52,13 @@ export async function setBoolean(root, key, value) {
         const input = await waitForElement(SELECTORS[key], { root });
 
         await setReactCheckboxValue(input, expected, {
-            source: SOURCE,
+            ...options,
             delayAfter: false
         });
 
         try {
             await waitForElement(() => {
-                const current = root.querySelector(SELECTORS[key]);
+                const current = queryElement(SELECTORS[key], { root });
                 return current?.checked === expected ? current : null;
             }, {
                 description: `${key} was not set to ${expected}.`,
@@ -74,15 +74,15 @@ export async function setBoolean(root, key, value) {
     throw new Error(`${key} was not set to ${expected}.`);
 }
 
-export async function setBooleanExpression(root, key, label, value, tableName) {
+export async function setBooleanExpression(root, key, label, value, tableName, options = {}) {
     if (value === undefined) {
         return;
     }
 
     if (typeof value === "boolean") {
-        await setBoolean(root, key, value);
+        await setBoolean(root, key, value, options);
         return;
     }
 
-    await setExpression(root, label, value, tableName);
+    await setExpression(root, label, value, tableName, options);
 }

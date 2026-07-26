@@ -1,80 +1,10 @@
 import { validateSchemaProps } from "../../meta/validations/validateSchemaProps.js";
 
-const DEFAULT_COLUMNS = {
-    ent: {
-        virtual: true,
-        type: "Ref",
-        typeProps: { source: "sysEnts" },
-        formula: "\"{{tableName}}\"",
-        show: false
-    },
-    label: {
-        virtual: true,
-        type: "Name",
-        formula: "[name]",
-        show: true,
-        label: true
-    },
-    isNew: {
-        virtual: true,
-        type: "Yes/No",
-        formula: "NOT(IN([id], {{tableName}}[id]))",
-        show: false
-    },
-    isEditable: {
-        virtual: true,
-        type: "Yes/No",
-        formula: "[ent].[editLvl] >= [lvl]",
-        show: false
-    },
-    isRemovable: {
-        virtual: true,
-        type: "Yes/No",
-        formula: "[ent].[removeLvl] >= [lvl]",
-        show: false
-    },
-    isClosable: {
-        virtual: true,
-        type: "Yes/No",
-        formula: "[ent].[closeLvl] >= [lvl]",
-        show: false
-    },
-    lvl: {
-        virtual: true,
-        type: "Yes/No",
-        formula: "3",
-        show: false
-    },
-    updatedAt: {
-        type: "DateTime",
-        typeProps: { ignoreSeconds: true },
-        formula: "NOW()",
-        initialValue: null,
-        displayName: "Upraveno"
-    },
-    createdAt: {
-        type: "DateTime",
-        typeProps: { ignoreSeconds: true },
-        initialValue: "NOW()",
-        displayName: "Vytvo\u0159eno"
-    },
-    updatedBy: {
-        type: "Ref",
-        typeProps: { source: "sysUsers" },
-        formula: "ANY(me[id])",
-        initialValue: null,
-        displayName: "Upravil"
-    },
-    createdBy: {
-        type: "Ref",
-        typeProps: { source: "sysUsers" },
-        initialValue: "ANY(me[id])",
-        displayName: "Vytvo\u0159il"
-    }
-};
-
 export const DEFAULT_TEXT = JSON.stringify({
-    columns: DEFAULT_COLUMNS
+    match: ["sysUsers"],
+    security: "ALL_CHANGES",
+    columns: {},
+    actions: {}
 }, null, 4);
 
 function normalizeColumn(key, value) {
@@ -103,13 +33,31 @@ function normalizeColumns(columns) {
     }));
 }
 
+function normalizeAction(key, value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return [key, value];
+    }
+
+    return [key, { name: value.name ?? key, ...value }];
+}
+
+function normalizeActions(actions) {
+    if (!actions || typeof actions !== "object" || Array.isArray(actions)) {
+        return actions;
+    }
+
+    return Object.fromEntries(Object.entries(actions).map(([key, value]) => {
+        return normalizeAction(key, value);
+    }));
+}
+
 function escapeRegExp(text) {
     return text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 }
 
 function createMatcher(match) {
     if (match === undefined) {
-        return null;
+        throw new Error("schema.match is required.");
     }
 
     if (Array.isArray(match)) {
@@ -132,7 +80,11 @@ export function readRecipe(text) {
 
     const raw = JSON.parse(text);
     const normalized = raw && typeof raw === "object" && !Array.isArray(raw)
-        ? { ...raw, columns: normalizeColumns(raw.columns) }
+        ? {
+            ...raw,
+            columns: normalizeColumns(raw.columns),
+            actions: normalizeActions(raw.actions)
+        }
         : raw;
     const result = validateSchemaProps(normalized, {
         path: "schema",
@@ -145,7 +97,8 @@ export function readRecipe(text) {
 
     return {
         ...normalized,
-        columns: Object.values(normalized.columns),
+        columns: Object.values(normalized.columns || {}),
+        actions: Object.values(normalized.actions || {}),
         matcher: createMatcher(normalized.match)
     };
 }
