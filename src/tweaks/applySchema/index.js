@@ -1,6 +1,7 @@
 import { h, render as renderPreact } from "preact";
 import { signal } from "@preact/signals";
 import { applySchemaRecipe, isAvailable } from "./dom.js";
+import { createFeedbackApi } from "./feedback.js";
 import { DEFAULT_TEXT, readRecipe } from "./recipe.js";
 import {
     deleteRecipe,
@@ -12,47 +13,39 @@ import {
 } from "./recipeStore.js";
 import { Settings } from "./SettingsView.js";
 import { upsertResult } from "./statusView.js";
-
-function setCompact(container, compact) {
-    const modal = container.closest("#tm-appsheet-tweaker-modal");
-    const window = container.closest(".tm-modal-window");
-
-    modal?.classList.toggle("tm-modal-compact", compact);
-    window?.classList.toggle("tm-modal-window-compact", compact);
-}
-
-function readStepDelay(value) {
-    const delay = Number(value);
-
-    return Number.isFinite(delay) && delay > 0 ? delay : 0;
-}
+import { readStepDelay, setCompact } from "./view.js";
 
 function render(container, api) {
     const initialStore = loadRecipeStore();
     const activeRecipe = findActiveRecipe(initialStore);
     const text = signal(activeRecipe?.text || DEFAULT_TEXT);
-    const status = signal("");
-    const error = signal("");
+    const feedback = signal({ open: false, status: "idle" });
     const running = signal(false);
     const results = signal([]);
     const stepDelay = signal("0");
     const recipeStore = signal(initialStore);
     const activeId = signal(activeRecipe?.id || "");
     const recipeName = signal(activeRecipe?.name || "");
+    const feedbackApi = createFeedbackApi(feedback);
 
-    function validate() {
+    function validate({ showValid = true } = {}) {
         try {
             const recipe = readRecipe(text.value);
-            status.value = `${recipe.columns.length} columns validated.`;
-            error.value = "";
+            if (showValid) {
+                feedbackApi.validRecipe(recipe);
+            }
+
             return recipe;
         } catch (err) {
-            error.value = err.message;
+            feedbackApi.invalidRecipe(err);
             throw err;
         }
     }
 
-    function check() { try { validate(); } catch {} }
+    function check() {
+        feedbackApi.validatingRecipe();
+        try { validate(); } catch {}
+    }
 
     function setStore(nextStore) {
         recipeStore.value = nextStore;
@@ -64,7 +57,7 @@ function render(container, api) {
             setStore(callback());
             return true;
         } catch (err) {
-            error.value = err.message;
+            feedbackApi.error("Storage error", err);
             return false;
         }
     }
@@ -76,9 +69,11 @@ function render(container, api) {
         }
 
         const recipe = findRecipe(recipeStore.value, id);
-
         if (!recipe) {
-            error.value = "Saved schema was not found.";
+            feedbackApi.error(
+                "Storage error",
+                new Error("Saved schema was not found.")
+            );
             return;
         }
 
@@ -90,8 +85,6 @@ function render(container, api) {
 
         text.value = recipe.text;
         recipeName.value = recipe.name;
-        error.value = "";
-        status.value = `Loaded ${recipe.name}.`;
     }
 
     function newStoredRecipe() {
@@ -102,14 +95,11 @@ function render(container, api) {
         }
 
         recipeName.value = "";
-        error.value = "";
-        status.value = "New unsaved schema.";
     }
 
     function saveStoredRecipe() {
+        try { validate({ showValid: false }); } catch { return; }
         try {
-            validate();
-
             const result = saveRecipe(recipeStore.value, {
                 id: activeId.value,
                 name: recipeName.value,
@@ -118,10 +108,13 @@ function render(container, api) {
 
             recipeName.value = result.recipe.name;
             setStore(result.store);
-            error.value = "";
-            status.value = `Saved ${result.recipe.name}.`;
+            feedbackApi.show({
+                status: "done",
+                title: "Schema saved",
+                message: `Saved ${result.recipe.name}.`
+            });
         } catch (err) {
-            error.value = err.message;
+            feedbackApi.error("Save failed", err);
         }
     }
 
@@ -140,34 +133,37 @@ function render(container, api) {
 
         text.value = DEFAULT_TEXT;
         recipeName.value = "";
-        error.value = "";
-        status.value = `Deleted ${recipe.name}.`;
+        feedbackApi.show({
+            status: "done",
+            title: "Schema deleted",
+            message: `Deleted ${recipe.name}.`
+        });
     }
 
     async function apply() {
         results.value = [];
-        error.value = "";
 
         let recipe;
 
         try {
-            recipe = validate();
+            recipe = validate({ showValid: false });
         } catch {
             return;
         }
 
         running.value = true;
-        status.value = "Applying schema...";
+        feedbackApi.applyingRecipe(recipe);
         setCompact(container, true);
 
         try {
             await applySchemaRecipe(recipe, item => {
                 upsertResult(results, item);
+                feedbackApi.applyingItem(item);
             }, { delay: readStepDelay(stepDelay.value) });
-            status.value = "Schema applied.";
+            feedbackApi.appliedRecipe(recipe, results.value);
             api.refresh();
         } catch (err) {
-            error.value = err.message;
+            feedbackApi.error("Apply failed", err);
         } finally {
             running.value = false;
             setCompact(container, false);
@@ -175,10 +171,11 @@ function render(container, api) {
     }
 
     renderPreact(h(Settings, {
-        text, status, error, running, results, stepDelay,
+        text, feedback, running, results, stepDelay,
         recipeStore, activeId, recipeName,
         onValidate: check,
         onApply: apply,
+        onFeedbackClose: feedbackApi.close,
         onRecipeSelect: selectStoredRecipe,
         onRecipeNew: newStoredRecipe,
         onRecipeSave: saveStoredRecipe,

@@ -11,7 +11,6 @@ export const ACTION_PROPS = Object.freeze({
     type: {
         type: "enum",
         values: ACTION_TYPES,
-        required: true,
         nullable: false,
         bind: { key: "actionType", label: "Do this", phase: "type" }
     },

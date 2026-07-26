@@ -6,22 +6,51 @@ import {
     openExistingActionEditor,
     openNewActionEditor
 } from "../../tools/interact/actions.js";
+import { expandFormSection } from "../../tools/interact/forms.js";
 import {
     findActionEntry,
     findActionTableEntry
 } from "../../tools/read/actions.js";
-import { applyBindings } from "../../tools/write/bindings.js";
+import {
+    applyBindings,
+    hasBindingValues
+} from "../../tools/write/bindings.js";
+import { renderTemplate } from "../../tools/write/expression.js";
 import { setSelect } from "../../tools/write/select.js";
 
 const ACTION = { source: "apply-schema", delayAfter: false };
 const CREATE_PHASES = ["type", "actionProps", "display", "behavior", "name"];
 const UPDATE_PHASES = ["type", "actionProps", "display", "behavior"];
+const PHASE_SECTIONS = Object.freeze({
+    display: "Display",
+    behavior: "Behavior"
+});
+
+async function prepareActionPhase(editor, action, phase, bindings) {
+    if (!hasBindingValues(action, bindings)) {
+        return false;
+    }
+
+    const section = PHASE_SECTIONS[phase];
+
+    if (section) {
+        await expandFormSection(editor, section, ACTION);
+    }
+
+    return true;
+}
 
 async function applyActionPhase(editor, action, tableName, phase) {
+    const bindings = getActionBindings(action, phase);
+
+    if (!await prepareActionPhase(editor, action, phase, bindings)) {
+        return;
+    }
+
     await applyBindings(
         editor,
         action,
-        getActionBindings(action, phase),
+        bindings,
         { tableName, options: ACTION }
     );
 }
@@ -70,7 +99,13 @@ async function applyAction(action, tableName) {
 }
 
 export async function applyActions(actions, tableName, onProgress, options = {}) {
-    const total = actions.length;
+    const resolvedActions = actions.map(action => {
+        return {
+            ...action,
+            name: renderTemplate(action.name, tableName)
+        };
+    });
+    const total = resolvedActions.length;
     let done = 0;
 
     onProgress?.({ done, total });
@@ -81,7 +116,7 @@ export async function applyActions(actions, tableName, onProgress, options = {})
 
     await waitAfter(options.delay);
 
-    for (const action of actions) {
+    for (const action of resolvedActions) {
         await applyAction(action, tableName);
         done++;
         onProgress?.({ done, total, action: action.name });

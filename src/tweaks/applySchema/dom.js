@@ -12,12 +12,15 @@ import {
     isSchemaAvailable,
     readCurrentTableName
 } from "../../tools/read/schema.js";
+import { isMainNavigationAvailable } from "../../tools/read/navigation.js";
 import { readTableEntries } from "../../tools/read/tables.js";
 import { applyTableBindings } from "../../tools/write/tables.js";
 
 const ACTION = { source: "apply-schema" };
 
-export { isSchemaAvailable as isAvailable };
+export function isAvailable() {
+    return isSchemaAvailable() || isMainNavigationAvailable();
+}
 
 function report(onReport, item) {
     onReport?.(item);

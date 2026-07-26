@@ -1,6 +1,6 @@
 import { h } from "preact";
+import { FeedbackPopup } from "../../interface/FeedbackPopup.js";
 import { RecipeToolbar } from "./RecipeToolbar.js";
-import { ResultList, formatStatus } from "./statusView.js";
 
 const TEXTAREA_STYLE = {
     width: "100%",
@@ -76,8 +76,10 @@ export function Settings(props) {
             style: TEXTAREA_STYLE
         }),
         !isRunning && h(ActionButtons, props),
-        h("div", { className: props.error.value ? "tm-error" : "tm-note" },
-            props.error.value || formatStatus(props.status.value, props.results.value)),
-        h(ResultList, { results: props.results })
+        h(FeedbackPopup, {
+            feedback: props.feedback,
+            results: props.results,
+            onClose: props.onFeedbackClose
+        })
     ]);
 }

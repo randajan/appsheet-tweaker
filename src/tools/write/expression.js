@@ -1,4 +1,3 @@
-import pupa from "pupa";
 import { clickElement, sleep, waitFor } from "../interact/index.js";
 import { waitForElement } from "../read/index.js";
 import { SELECTORS } from "../read/selectors.js";
@@ -6,6 +5,11 @@ import {
     readContentEditableValue,
     setContentEditableValue
 } from "./index.js";
+import {
+    expressionValuesMatch,
+    normalizeExpressionValue,
+    renderTemplate
+} from "./expressionValue.js";
 
 const OPEN_SELECTORS = [
     ".ExpressionControlIcon",
@@ -13,21 +17,28 @@ const OPEN_SELECTORS = [
     ".ExpressionControl"
 ];
 
-export function renderTemplate(value, tableName) {
-    if (value === null) {
-        return "";
-    }
-
-    return pupa(String(value), { tableName });
-}
+export { renderTemplate };
 
 function expressionControl(root, label) {
-    return root.querySelector(`[data-label="${label}"]`);
+    const selector = `[data-label="${label}"]`;
+    const current = root.querySelector(selector);
+    if (current || root === document) {
+        return current;
+    }
+    return document.querySelector(selector);
 }
 
-function expressionDisplay(root, label) {
-    return expressionControl(root, label)
-        ?.querySelector(".ExpressionControl input[readonly]");
+function expressionDisplays(root, label) {
+    const selector = `[data-label="${label}"]`;
+    const controls = [
+        ...root.querySelectorAll(selector),
+        ...document.querySelectorAll(selector)
+    ];
+    const unique = [...new Set(controls)];
+
+    return unique
+        .map(control => control.querySelector(".ExpressionControl input[readonly]"))
+        .filter(Boolean);
 }
 
 function switchButton(control) {
@@ -99,10 +110,11 @@ async function openExpressionPopup(root, label, options) {
 
 async function waitForExpressionValue(root, label, expected) {
     await waitForElement(() => {
-        const input = expressionDisplay(root, label);
-        return input?.value === expected ? input : null;
+        return expressionDisplays(root, label).find(input => {
+            return expressionValuesMatch(input.value, expected);
+        });
     }, {
-        description: `${label} was not set to ${expected}.`,
+        description: `${label} was not set to ${normalizeExpressionValue(expected)}.`,
         interval: 50,
         timeout: 2000
     });

@@ -1,10 +1,10 @@
 import { readRecipe } from "./tweaks/applySchema/recipe.js";
 
 const test = {
-    match:"^web",
-    security:"LOOKUP(\"{{tableName}}\", \"sysEnts\", \"id\", \"security\")",
+    match: "^web",
+    security: "LOOKUP(\"{{tableName}}\", \"sysEnts\", \"id\", \"security\")",
     columns: {
-        $$remove:{
+        $$remove: {
             shown: false,
             editable: false,
         },
@@ -56,7 +56,7 @@ const test = {
             type: "DateTime",
             typeProps: { ignoreSeconds: true },
             formula: "NOW()",
-            editable:"FALSE",
+            editable: "FALSE",
             initialValue: null,
             displayName: "Upraveno"
         },
@@ -71,7 +71,7 @@ const test = {
             type: "Ref",
             typeProps: { source: "sysUsers" },
             formula: "ANY(me[id])",
-            editable:"FALSE",
+            editable: "FALSE",
             initialValue: null,
             displayName: "Upravil"
         },
@@ -81,6 +81,20 @@ const test = {
             initialValue: "ANY(me[id])",
             editable: false,
             displayName: "Vytvo\u0159il"
+        }
+    },
+
+    actions: {
+        "detailOpen": {
+            "type": "App: go to another view within this app",
+            "position": "Primary",
+            "displayName": "\"Open\"",
+            "condition": "TRUE",
+            "needsConfirmation": true,
+            "confirmationMessage": "\"Continue?\"",
+            "actionProps": {
+                "target": "LINKTOROW([id], \"{{tableName}}_Detail\")"
+            }
         }
     }
 };
@@ -93,3 +107,30 @@ export default () => {
         columns: recipe.columns.length
     }));
 };
+
+
+const x = {
+    "match": ".*",
+    "actions": {
+        "{{tableName}}-detailOpen": {
+            "type": "App: go to another view within this app",
+            "position": "Hide",
+            "actionProps": {
+                "target": "LINKTOROW([id], \"{{tableName}}_Detail\")"
+            }
+        },
+        "{{tableName}}-add": {
+            "type": "App: open a form to add a new row to this table (not a row-level action)",
+            "displayName": "Nový",
+            "condition": "AND(\nCONTEXT(\"ViewType\")<>\"Detail\",\nLOOKUP(\"{{tableName}}~\", \"sysEnts\", \"id\", \"addLvl\") >= 1\n)"
+        },
+        "Delete": {
+            "displayName": "Smazat",
+            "condition": "[isRemovable]"
+        },
+        "Edit": {
+            "displayName": "Upravit",
+            "condition": "[isEditable]"
+        }
+    }
+}

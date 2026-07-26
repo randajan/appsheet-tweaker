@@ -10,6 +10,7 @@ import {
     withAllSchemaRows
 } from "../../tools/read/schema.js";
 import { applyBindings } from "../../tools/write/bindings.js";
+import { renderTemplate } from "../../tools/write/expression.js";
 
 const ACTION = { source: "apply-schema", delayAfter: false };
 const CREATE_PHASES = ["formula", "rest", "name", "type", "typeProps"];
@@ -78,18 +79,24 @@ export async function applyColumns(columns, tableName, onProgress, options = {})
     }
 
     await withAllSchemaRows(async () => {
+        const resolvedColumns = columns.map(column => {
+            return {
+                ...column,
+                name: renderTemplate(column.name, tableName)
+            };
+        });
         const entries = readColumnMap();
-        const total = columns.length;
+        const total = resolvedColumns.length;
         let done = 0;
 
-        for (const column of columns) {
+        for (const column of resolvedColumns) {
             assertColumnDecision(column, entries.get(column.name));
         }
 
         onProgress?.({ done, total });
         await waitAfter(options.delay);
 
-        for (const column of columns) {
+        for (const column of resolvedColumns) {
             await applyColumn(column, entries.get(column.name), tableName);
             done++;
             onProgress?.({ done, total, column: column.name });

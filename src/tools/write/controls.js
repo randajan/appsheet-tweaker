@@ -4,6 +4,8 @@ import { SELECTORS } from "../read/selectors.js";
 import { setReactInputValue } from "./index.js";
 import { renderTemplate } from "./expression.js";
 
+const SWITCH_OPTIONS = '.SwitchButton [role="radio"], .SwitchButton .EnumOption';
+
 function text(element) {
     return element.textContent.trim().replace(/\s+/g, " ");
 }
@@ -83,8 +85,15 @@ export async function setButtons(root, key, label, value, options = {}) {
 }
 
 function modeButton(root, label, mode) {
-    return findLabeledControl(root, label)
-        ?.querySelector(`.SwitchButton [data-value="${mode}"]`);
+    const control = findLabeledControl(root, label);
+
+    if (!control) {
+        return null;
+    }
+
+    return queryElements(SWITCH_OPTIONS, { root: control }).find(button => {
+        return button.dataset.value === mode;
+    });
 }
 
 async function selectDynamicMode(root, label, mode, options) {

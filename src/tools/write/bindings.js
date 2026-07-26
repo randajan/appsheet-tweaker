@@ -8,6 +8,7 @@ import {
     setButtons,
     setDynamicExpression
 } from "./controls.js";
+import { renderTemplate } from "./expression.js";
 import { setSelect } from "./select.js";
 
 function readPath(source, path) {
@@ -26,12 +27,20 @@ export function hasBindingValues(source, bindings) {
     });
 }
 
+function renderString(value, tableName) {
+    if (tableName === undefined) {
+        return value;
+    }
+
+    return renderTemplate(value, tableName);
+}
+
 async function writeBinding(root, binding, value, context) {
     const { tableName, options = {} } = context;
 
     switch (binding.writer) {
         case "string":
-            await setText(root, binding.key, value, options);
+            await setText(root, binding.key, renderString(value, tableName), options);
             return;
 
         case "enum":
