@@ -39,6 +39,7 @@ function findRefSourceSelect(root = document) {
 export const SELECTORS = {
     navDataColumns: '[data-navlocation="Data,Columns"] button',
     navActions: '[data-navlocation="Behavior,Actions"] button',
+    navViews: '[data-navlocation="UX,Views"] button',
     tableLabel: "p.MuiTypography-root",
     tableTreeItem: 'li[role="treeitem"]',
     tableTreeLabel: ".MuiTreeItem-label",
@@ -63,6 +64,7 @@ export const SELECTORS = {
     actionTable: '[data-label="For a record of this table"] select.dropdownSelect',
     actionType: '[data-label="Do this"] select.dropdownSelect',
     actionPosition: '[data-label="Position"]',
+    actionIcon: '[data-label="Action icon"] .IconListControl',
     actionNeedsConfirmation:
         '[data-label="Needs confirmation?"] input[type="checkbox"]',
     actionExternal: '[data-label="Launch External"] input[type="checkbox"]'

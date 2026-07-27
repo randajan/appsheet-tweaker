@@ -8,7 +8,8 @@ import { queryElements } from "../read/index.js";
 
 export const APP_PANELS = Object.freeze({
     dataColumns: "Data,Columns",
-    actions: "Behavior,Actions"
+    actions: "Behavior,Actions",
+    views: "UX,Views"
 });
 
 function readNavigationItem(location) {
@@ -67,4 +68,8 @@ export async function openDataColumnsPanel(options = {}) {
 
 export async function openActionsPanel(options = {}) {
     return openNavigationPanel(APP_PANELS.actions, options);
+}
+
+export async function openViewsPanel(options = {}) {
+    return openNavigationPanel(APP_PANELS.views, options);
 }

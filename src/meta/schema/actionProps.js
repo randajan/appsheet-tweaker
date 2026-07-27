@@ -34,6 +34,16 @@ export const ACTION_PROPS = Object.freeze({
             control: "dynamicExpression"
         }
     },
+    icon: {
+        type: "string",
+        nullable: true,
+        bind: {
+            key: "actionIcon",
+            label: "Action icon",
+            phase: "display",
+            control: "icon"
+        }
+    },
     condition: {
         type: "expression",
         nullable: true,

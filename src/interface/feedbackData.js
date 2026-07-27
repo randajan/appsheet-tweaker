@@ -27,7 +27,8 @@ function formatPart(done, total, label) {
 export function formatProgressItem(item) {
     return [
         formatPart(item?.doneColumns, item?.totalColumns, "columns"),
-        formatPart(item?.doneActions, item?.totalActions, "actions")
+        formatPart(item?.doneActions, item?.totalActions, "actions"),
+        formatPart(item?.doneViews, item?.totalViews, "views")
     ].filter(Boolean).join(", ");
 }
 

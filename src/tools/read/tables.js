@@ -1,6 +1,7 @@
 import { queryElement, queryElements } from "./index.js";
 import { readCurrentTableName } from "./schema.js";
 import { SELECTORS } from "./selectors.js";
+import { isSystemTableName } from "./systemTables.js";
 
 function cleanTableName(text) {
     return (text || "")
@@ -53,7 +54,9 @@ export function isCurrentTable(name) {
 export function readTableEntries() {
     const entries = queryElements(SELECTORS.tableTreeItem)
         .map(readTableEntry)
-        .filter(Boolean);
+        .filter(entry => {
+            return entry && !isSystemTableName(entry.name);
+        });
 
     if (!entries.length) {
         throw new Error("Schema table list was not found.");

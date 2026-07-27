@@ -1,5 +1,6 @@
 import { queryElement, queryElements } from "./index.js";
 import { SELECTORS } from "./selectors.js";
+import { isSystemTableName } from "./systemTables.js";
 
 function cleanName(text) {
     return (text || "")
@@ -56,7 +57,9 @@ export function readActionTableEntries(root = document) {
         { root }
     )
         .map(readActionTableEntry)
-        .filter(Boolean);
+        .filter(entry => {
+            return entry && !isSystemTableName(entry.name);
+        });
 
     if (!entries.length) {
         throw new Error("Action table list was not found.");

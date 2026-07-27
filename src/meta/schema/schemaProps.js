@@ -1,5 +1,6 @@
 import { validateColumnProps } from "../validations/validateColumnProps.js";
 import { validateActionProps } from "../validations/validateActionProps.js";
+import { validateViewProps } from "../validations/validateViewProps.js";
 
 export const SCHEMA_PROPS = Object.freeze({
     match: {
@@ -25,5 +26,10 @@ export const SCHEMA_PROPS = Object.freeze({
         type: "schema",
         bind: false,
         validation: validateActionProps
+    },
+    views: {
+        type: "schema",
+        bind: false,
+        validation: validateViewProps
     }
 });

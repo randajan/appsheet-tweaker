@@ -1,3 +1,4 @@
+import pupa from "pupa";
 import { clickElement, sleep, waitFor } from "../interact/index.js";
 import { waitForElement } from "../read/index.js";
 import { SELECTORS } from "../read/selectors.js";
@@ -7,9 +8,8 @@ import {
 } from "./index.js";
 import {
     expressionValuesMatch,
-    normalizeExpressionValue,
-    renderTemplate
-} from "./expressionValue.js";
+    formatExpressionMismatch
+} from "./expressionCompare.js";
 
 const OPEN_SELECTORS = [
     ".ExpressionControlIcon",
@@ -17,28 +17,21 @@ const OPEN_SELECTORS = [
     ".ExpressionControl"
 ];
 
-export { renderTemplate };
-
-function expressionControl(root, label) {
-    const selector = `[data-label="${label}"]`;
-    const current = root.querySelector(selector);
-    if (current || root === document) {
-        return current;
+export function renderTemplate(value, tableName) {
+    if (value === null) {
+        return "";
     }
-    return document.querySelector(selector);
+
+    return pupa(String(value), { tableName });
 }
 
-function expressionDisplays(root, label) {
-    const selector = `[data-label="${label}"]`;
-    const controls = [
-        ...root.querySelectorAll(selector),
-        ...document.querySelectorAll(selector)
-    ];
-    const unique = [...new Set(controls)];
+function expressionControl(root, label) {
+    return root.querySelector(`[data-label="${label}"]`);
+}
 
-    return unique
-        .map(control => control.querySelector(".ExpressionControl input[readonly]"))
-        .filter(Boolean);
+function expressionDisplay(root, label) {
+    return expressionControl(root, label)
+        ?.querySelector(".ExpressionControl input[readonly]");
 }
 
 function switchButton(control) {
@@ -109,15 +102,22 @@ async function openExpressionPopup(root, label, options) {
 }
 
 async function waitForExpressionValue(root, label, expected) {
-    await waitForElement(() => {
-        return expressionDisplays(root, label).find(input => {
-            return expressionValuesMatch(input.value, expected);
+    let actual = "";
+
+    try {
+        await waitForElement(() => {
+            const input = expressionDisplay(root, label);
+
+            actual = input?.value || "";
+            return expressionValuesMatch(actual, expected) ? input : null;
+        }, {
+            description: `${label} expression value did not match.`,
+            interval: 50,
+            timeout: 2000
         });
-    }, {
-        description: `${label} was not set to ${normalizeExpressionValue(expected)}.`,
-        interval: 50,
-        timeout: 2000
-    });
+    } catch {
+        throw new Error(formatExpressionMismatch(label, expected, actual));
+    }
 }
 
 async function waitForEditorValue(input, expected) {
@@ -148,6 +148,7 @@ export async function setExpression(root, label, value, tableName, options = {})
     }
 
     const expected = renderTemplate(value, tableName);
+    let lastError = null;
 
     for (let attempt = 0; attempt < 3; attempt++) {
         const input = await openExpressionPopup(root, label, options);
@@ -157,10 +158,11 @@ export async function setExpression(root, label, value, tableName, options = {})
         try {
             await waitForExpressionValue(root, label, expected);
             return;
-        } catch {
+        } catch (err) {
+            lastError = err;
             // Retry if AppSheet closed the popup without committing.
         }
     }
 
-    throw new Error(`${label} was not set to ${expected}.`);
+    throw lastError || new Error(`${label} was not set to ${expected}.`);
 }

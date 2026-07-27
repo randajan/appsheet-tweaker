@@ -8,6 +8,7 @@ import {
     setButtons,
     setDynamicExpression
 } from "./controls.js";
+import { setIcon } from "./icons.js";
 import { renderTemplate } from "./expression.js";
 import { setSelect } from "./select.js";
 
@@ -40,6 +41,13 @@ async function writeBinding(root, binding, value, context) {
 
     switch (binding.writer) {
         case "string":
+            if (binding.control === "icon") {
+                const icon = value === null ? null : renderString(value, tableName);
+
+                await setIcon(root, binding.key, icon, options);
+                return;
+            }
+
             await setText(root, binding.key, renderString(value, tableName), options);
             return;
 

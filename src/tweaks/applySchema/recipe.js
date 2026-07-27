@@ -4,7 +4,8 @@ export const DEFAULT_TEXT = JSON.stringify({
     match: ["sysUsers"],
     security: "ALL_CHANGES",
     columns: {},
-    actions: {}
+    actions: {},
+    views: {}
 }, null, 4);
 
 function normalizeColumn(key, value) {
@@ -51,6 +52,24 @@ function normalizeActions(actions) {
     }));
 }
 
+function normalizeView(key, value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return [key, value];
+    }
+
+    return [key, { name: value.name ?? key, ...value }];
+}
+
+function normalizeViews(views) {
+    if (!views || typeof views !== "object" || Array.isArray(views)) {
+        return views;
+    }
+
+    return Object.fromEntries(Object.entries(views).map(([key, value]) => {
+        return normalizeView(key, value);
+    }));
+}
+
 function escapeRegExp(text) {
     return text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 }
@@ -83,7 +102,8 @@ export function readRecipe(text) {
         ? {
             ...raw,
             columns: normalizeColumns(raw.columns),
-            actions: normalizeActions(raw.actions)
+            actions: normalizeActions(raw.actions),
+            views: normalizeViews(raw.views)
         }
         : raw;
     const result = validateSchemaProps(normalized, {
@@ -99,6 +119,7 @@ export function readRecipe(text) {
         ...normalized,
         columns: Object.values(normalized.columns || {}),
         actions: Object.values(normalized.actions || {}),
+        views: Object.values(normalized.views || {}),
         matcher: createMatcher(normalized.match)
     };
 }

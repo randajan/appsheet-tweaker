@@ -122,7 +122,7 @@ const x = {
         "{{tableName}}-add": {
             "type": "App: open a form to add a new row to this table (not a row-level action)",
             "displayName": "Nový",
-            "condition": "AND(\nCONTEXT(\"ViewType\")<>\"Detail\",\nLOOKUP(\"{{tableName}}~\", \"sysEnts\", \"id\", \"addLvl\") >= 1\n)"
+            "condition": "AND(\nCONTEXT(\"ViewType\")<>\"Detail\",\nLOOKUP(\"{{tableName}}\", \"sysEnts\", \"id\", \"addLvl\") >= 1\n)"
         },
         "Delete": {
             "displayName": "Smazat",

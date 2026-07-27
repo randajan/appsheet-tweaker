@@ -149,7 +149,8 @@ function ResultRow({ item }) {
         ]),
         progress && h("div", { className: "tm-note" }, progress),
         item.message && h("div", {
-            className: item.status === "error" ? "tm-error" : "tm-note"
+            className: item.status === "error" ? "tm-error" : "tm-note",
+            style: item.status === "error" ? { whiteSpace: "pre-wrap" } : null
         }, item.message)
     ]);
 }
@@ -166,7 +167,6 @@ function ResultList({ items }) {
 
 export function FeedbackPopup({ feedback, results, onClose }) {
     const state = feedback.value;
-
     if (!state?.open) {
         return null;
     }
